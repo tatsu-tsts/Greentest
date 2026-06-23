@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ダッシュボード | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+      <div class="stat-grid" id="stats"></div>
+      <div class="panel">
+        <div class="panel-head"><h2>クイック操作</h2></div>
+        <div class="panel-body">
+          <div class="quick">
+            <a href="menu.html"><div class="ico">🥗</div><b>メニューを登録・編集</b><span>サラダ／丼／ドリンクの管理</span></a>
+            <a href="seasonal.html"><div class="ico">🍂</div><b>季節限定メニュー</b><span>公開／非公開の切替・期間管理</span></a>
+            <a href="news.html"><div class="ico">📰</div><b>お知らせを投稿</b><span>新着情報の作成・公開</span></a>
+            <a href="inquiries.html"><div class="ico">✉️</div><b>問い合わせを確認</b><span>お問い合わせ・採用応募</span></a>
+            <a href="shops.html"><div class="ico">🏪</div><b>店舗情報を編集</b><span>住所・電話・営業時間</span></a>
+            <a href="../index.html" target="_blank"><div class="ico">🌐</div><b>サイトを表示</b><span>公開ページを新しいタブで開く</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>最近の問い合わせ</h2><a class="btn ghost sm" href="inquiries.html">すべて見る</a></div>
+        <div class="panel-body"><div id="recent-inq"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("index.html", "ダッシュボード");
+  var esc = GGAdmin.esc;
+
+  var salads = GGStore.list("salads").length + GGStore.list("donburi").length + GGStore.list("drinks").length;
+  var seasonalOn = GGStore.list("seasonal").filter(function(s){return s.active;}).length;
+  var newsOn = GGStore.list("news").filter(function(n){return n.published;}).length;
+  var inqNew = GGStore.list("inquiries").filter(function(q){return q.status==="未対応";}).length;
+
+  document.getElementById("stats").innerHTML =
+    stat(salads, "登録メニュー数") +
+    stat(seasonalOn, "公開中の季節限定") +
+    stat(newsOn, "公開中のお知らせ") +
+    stat(inqNew, "未対応の問い合わせ");
+  function stat(n,l){return '<div class="stat"><div class="num">'+n+'</div><div class="lbl">'+l+'</div></div>';}
+
+  var inq = GGStore.list("inquiries").slice(0,5);
+  document.getElementById("recent-inq").innerHTML = inq.length ?
+    '<table class="data"><tr><th>受信日時</th><th>種別</th><th>お名前</th><th>内容</th><th>状態</th></tr>' +
+    inq.map(function(q){
+      var t = q.status==="未対応" ? '<span class="tag new">未対応</span>' : '<span class="tag done">対応済</span>';
+      return '<tr><td>'+esc(q.date)+'</td><td>'+esc(q.type)+'</td><td>'+esc(q.lastName)+' '+esc(q.firstName)+
+        '</td><td>'+esc((q.message||"").slice(0,28))+'…</td><td>'+t+'</td></tr>';
+    }).join("") + '</table>'
+    : '<div class="empty">問い合わせはまだありません。</div>';
+</script>
+</body>
+</html>

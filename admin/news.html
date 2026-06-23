@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お知らせ管理 | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📰 お知らせ（What's NEW）</h2>
+          <button class="btn sm" onclick="openForm()">＋ 新規投稿</button>
+        </div>
+        <div class="panel-body">
+          <p style="color:#6b6b6b;font-size:13px;margin-top:0;">「公開」のお知らせがサイトのトップ／What's NEWページに新しい順で表示されます。</p>
+          <div id="tbl"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modal-title">お知らせ投稿</h3><button class="x" onclick="GGAdmin.closeModal('modal')">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="f-id">
+      <div class="field half-row">
+        <div><label>日付 *</label><input id="f-date" type="date"></div>
+        <div><label>カテゴリー</label>
+          <select id="f-cat">
+            <option>MENU</option><option>OPEN</option><option>NEWS</option><option>EVENT</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>タイトル *</label><input id="f-title" type="text"></div>
+      <div class="field"><label>本文</label><textarea id="f-body"></textarea></div>
+      <div class="field"><label>画像</label>
+        <input id="f-img" type="text" placeholder="画像URLを貼り付け、または下のボタンで選択" oninput="prev()">
+        <input id="f-file" type="file" accept="image/*" style="margin-top:8px;" onchange="pickFile(event)">
+        <div class="hint">パソコン内の画像を選ぶか、画像URLを貼り付けてください。</div>
+        <img id="f-prev" class="preview-img" style="display:none;">
+        <div style="margin-top:6px;"><button type="button" class="btn gray sm" onclick="clearImg()">画像を削除</button></div>
+      </div>
+      <div class="field"><label><input id="f-pub" type="checkbox" style="width:auto;margin-right:8px;">公開する</label></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn gray" onclick="GGAdmin.closeModal('modal')">キャンセル</button>
+      <button class="btn" onclick="save()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("news.html", "お知らせ管理");
+  var esc = GGAdmin.esc;
+
+  function render(){
+    var items = GGStore.list("news");
+    var el = document.getElementById("tbl");
+    if(!items.length){el.innerHTML='<div class="empty">まだ投稿がありません。</div>';return;}
+    el.innerHTML = '<table class="data"><tr><th>画像</th><th>日付</th><th>カテゴリー</th><th>タイトル</th><th>公開</th><th style="width:170px;">操作</th></tr>'+
+      items.map(function(it){
+        var tag = it.published?'<span class="tag on">公開中</span>':'<span class="tag off">下書き</span>';
+        var img = it.img?'<img class="thumb" src="'+esc(it.img)+'">':'<div class="thumb"></div>';
+        return '<tr><td>'+img+'</td><td>'+esc(it.date)+'</td><td><span class="tag" style="background:#eaf3e2;color:#3f6b29;">'+esc(it.category)+'</span></td>'+
+          '<td><b>'+esc(it.title)+'</b></td><td>'+tag+'</td>'+
+          '<td><div class="row-actions">'+
+            '<button class="btn ghost sm" onclick="toggle(\''+it.id+'\')">'+(it.published?'下書きに':'公開')+'</button>'+
+            '<button class="btn ghost sm" onclick="openForm(\''+it.id+'\')">編集</button>'+
+            '<button class="btn danger sm" onclick="del(\''+it.id+'\')">削除</button>'+
+          '</div></td></tr>';
+      }).join("")+'</table>';
+  }
+  window.openForm = function(id){
+    document.getElementById("f-id").value=id||"";
+    document.getElementById("modal-title").textContent=id?"お知らせ編集":"お知らせ投稿";
+    var it=id?GGStore.get("news",id):{date:new Date().toISOString().slice(0,10),category:"MENU",title:"",body:"",img:"",published:true};
+    document.getElementById("f-date").value=it.date||"";
+    document.getElementById("f-cat").value=it.category||"MENU";
+    document.getElementById("f-title").value=it.title||"";
+    document.getElementById("f-body").value=it.body||"";
+    document.getElementById("f-img").value=it.img||"";
+    document.getElementById("f-file").value="";
+    document.getElementById("f-pub").checked=!!it.published;
+    prev();
+    GGAdmin.openModal("modal");
+  };
+  window.prev = function(){
+    var u=document.getElementById("f-img").value.trim(), p=document.getElementById("f-prev");
+    if(u){p.src=u;p.style.display="block";}else{p.style.display="none";}
+  };
+  window.pickFile = function(e){
+    var file=e.target.files[0]; if(!file)return;
+    var r=new FileReader();
+    r.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var MAX=1280, w=img.width, h=img.height;
+        if(w>MAX||h>MAX){ var s=Math.min(MAX/w,MAX/h); w=Math.round(w*s); h=Math.round(h*s); }
+        var c=document.createElement("canvas"); c.width=w; c.height=h;
+        c.getContext("2d").drawImage(img,0,0,w,h);
+        try{ document.getElementById("f-img").value=c.toDataURL("image/jpeg",0.82); }
+        catch(err){ document.getElementById("f-img").value=r.result; }
+        prev();
+      };
+      img.onerror=function(){ document.getElementById("f-img").value=r.result; prev(); };
+      img.src=r.result;
+    };
+    r.readAsDataURL(file);
+  };
+  window.clearImg = function(){
+    document.getElementById("f-img").value="";
+    document.getElementById("f-file").value="";
+    prev();
+  };
+  window.save = function(){
+    var id=document.getElementById("f-id").value;
+    var title=document.getElementById("f-title").value.trim();
+    var date=document.getElementById("f-date").value;
+    if(!title||!date){alert("日付とタイトルを入力してください。");return;}
+    var rec={date:date,category:document.getElementById("f-cat").value,title:title,
+      body:document.getElementById("f-body").value.trim(),img:document.getElementById("f-img").value.trim(),
+      published:document.getElementById("f-pub").checked};
+    try{
+      if(id){GGStore.update("news",id,rec);GGAdmin.toast("更新しました");}
+      else{GGStore.add("news",rec);GGAdmin.toast("投稿しました");}
+    }catch(err){
+      alert("画像の容量が大きすぎて保存できませんでした。\nサイズの小さい画像をご利用ください。\n（ブラウザの保存容量の上限に達しました）");
+      return;
+    }
+    GGAdmin.closeModal("modal");render();
+  };
+  window.toggle = function(id){var it=GGStore.get("news",id);GGStore.update("news",id,{published:!it.published});
+    GGAdmin.toast(it.published?"下書きにしました":"公開しました");render();};
+  window.del = function(id){if(confirm("削除しますか？")){GGStore.remove("news",id);GGAdmin.toast("削除しました");render();}};
+  render();
+</script>
+</body>
+</html>

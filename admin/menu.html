@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>メニュー登録 | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🥗 サラダボウル</h2>
+          <button class="btn sm" onclick="openForm('salads')">＋ 新規登録</button>
+        </div>
+        <div class="panel-body"><div id="tbl-salads"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🍚 サラダ丼</h2>
+          <button class="btn sm" onclick="openForm('donburi')">＋ 新規登録</button>
+        </div>
+        <div class="panel-body"><div id="tbl-donburi"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🥤 ドリンク</h2>
+          <button class="btn sm" onclick="openForm('drinks')">＋ 新規登録</button>
+        </div>
+        <div class="panel-body"><div id="tbl-drinks"></div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- 編集モーダル -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modal-title">メニュー登録</h3><button class="x" onclick="GGAdmin.closeModal('modal')">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="f-coll"><input type="hidden" id="f-id">
+      <div class="field"><label>メニュー名 *</label><input id="f-name" type="text"></div>
+      <div class="field half-row">
+        <div><label>価格（円）</label><input id="f-price" type="number" min="0"></div>
+        <div id="f-cat-wrap" style="display:none;"><label>カテゴリー</label><input id="f-cat" type="text" placeholder="例：野菜フルーツ・オレ"></div>
+      </div>
+      <div class="field"><label>説明文</label><textarea id="f-desc"></textarea></div>
+      <div class="field" id="f-ing-wrap"><label>主な食材</label><input id="f-ing" type="text" placeholder="例：ハーブチキン/トマト/コーン"></div>
+      <div class="field"><label>画像URL</label><input id="f-img" type="text" placeholder="https://..." oninput="prev()">
+        <div class="hint">画像のURLを貼り付けると下にプレビューされます。</div>
+        <img id="f-prev" class="preview-img" style="display:none;">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn gray" onclick="GGAdmin.closeModal('modal')">キャンセル</button>
+      <button class="btn" onclick="save()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("menu.html", "メニュー登録");
+  var esc = GGAdmin.esc, yen = GGAdmin.yen;
+  var LABELS = { salads:"サラダボウル", donburi:"サラダ丼", drinks:"ドリンク" };
+
+  function render() {
+    ["salads","donburi","drinks"].forEach(function(coll){
+      var items = GGStore.list(coll);
+      var el = document.getElementById("tbl-"+coll);
+      if (!items.length) { el.innerHTML = '<div class="empty">まだ登録がありません。</div>'; return; }
+      el.innerHTML = '<table class="data"><tr><th>画像</th><th>メニュー名</th><th>価格</th><th>説明</th><th style="width:130px;">操作</th></tr>' +
+        items.map(function(it){
+          var img = it.img ? '<img class="thumb" src="'+esc(it.img)+'">' : '<div class="thumb"></div>';
+          return '<tr><td>'+img+'</td><td><b>'+esc(it.name)+'</b></td><td>'+yen(it.price)+'</td>'+
+            '<td>'+esc((it.desc||"").slice(0,30))+'…</td>'+
+            '<td><div class="row-actions">'+
+              '<button class="btn ghost sm" onclick="openForm(\''+coll+'\',\''+it.id+'\')">編集</button>'+
+              '<button class="btn danger sm" onclick="del(\''+coll+'\',\''+it.id+'\')">削除</button>'+
+            '</div></td></tr>';
+        }).join("") + '</table>';
+    });
+  }
+
+  window.openForm = function(coll, id){
+    document.getElementById("f-coll").value = coll;
+    document.getElementById("f-id").value = id || "";
+    document.getElementById("modal-title").textContent = (id?"編集：":"新規登録：")+LABELS[coll];
+    document.getElementById("f-cat-wrap").style.display = (coll==="drinks")?"block":"none";
+    document.getElementById("f-ing-wrap").style.display = (coll==="drinks")?"none":"block";
+    var it = id ? GGStore.get(coll,id) : {name:"",price:"",desc:"",ingredients:"",img:"",cat:""};
+    document.getElementById("f-name").value = it.name||"";
+    document.getElementById("f-price").value = it.price||"";
+    document.getElementById("f-cat").value = it.cat||"";
+    document.getElementById("f-desc").value = it.desc||"";
+    document.getElementById("f-ing").value = it.ingredients||"";
+    document.getElementById("f-img").value = it.img||"";
+    prev();
+    GGAdmin.openModal("modal");
+  };
+
+  window.prev = function(){
+    var u = document.getElementById("f-img").value.trim();
+    var p = document.getElementById("f-prev");
+    if (u){ p.src=u; p.style.display="block"; } else { p.style.display="none"; }
+  };
+
+  window.save = function(){
+    var coll = document.getElementById("f-coll").value;
+    var id = document.getElementById("f-id").value;
+    var name = document.getElementById("f-name").value.trim();
+    if (!name){ alert("メニュー名を入力してください。"); return; }
+    var rec = {
+      name:name,
+      price: Number(document.getElementById("f-price").value)||0,
+      desc: document.getElementById("f-desc").value.trim(),
+      ingredients: document.getElementById("f-ing").value.trim(),
+      cat: document.getElementById("f-cat").value.trim(),
+      img: document.getElementById("f-img").value.trim()
+    };
+    if (id) { GGStore.update(coll,id,rec); GGAdmin.toast("更新しました"); }
+    else { GGStore.add(coll,rec); GGAdmin.toast("登録しました"); }
+    GGAdmin.closeModal("modal"); render();
+  };
+
+  window.del = function(coll,id){
+    if (confirm("このメニューを削除しますか？")){ GGStore.remove(coll,id); GGAdmin.toast("削除しました"); render(); }
+  };
+
+  render();
+</script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>問い合わせ管理 | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>✉️ 問い合わせ・応募一覧</h2>
+          <select id="filter" onchange="render()" style="padding:8px 12px;border:1px solid #e3e3e3;border-radius:8px;">
+            <option value="">すべて</option>
+            <option value="お問い合わせ">お問い合わせ</option>
+            <option value="採用応募">採用応募</option>
+            <option value="未対応">未対応のみ</option>
+          </select>
+        </div>
+        <div class="panel-body"><div id="tbl"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3>問い合わせ詳細</h3><button class="x" onclick="GGAdmin.closeModal('modal')">×</button></div>
+    <div class="modal-body" id="detail"></div>
+    <div class="modal-foot">
+      <button class="btn ghost" id="status-btn" onclick="toggleStatus()">対応済にする</button>
+      <button class="btn danger" onclick="delCurrent()">削除</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("inquiries.html", "問い合わせ管理");
+  var esc = GGAdmin.esc; var current = null;
+
+  function render(){
+    var f = document.getElementById("filter").value;
+    var items = GGStore.list("inquiries").filter(function(q){
+      if(!f) return true;
+      if(f==="未対応") return q.status==="未対応";
+      return q.type===f;
+    });
+    var el = document.getElementById("tbl");
+    if(!items.length){el.innerHTML='<div class="empty">該当する問い合わせはありません。</div>';return;}
+    el.innerHTML = '<table class="data"><tr><th>受信日時</th><th>種別</th><th>お名前</th><th>メール</th><th>内容</th><th>状態</th><th>操作</th></tr>'+
+      items.map(function(q){
+        var tag = q.status==="未対応"?'<span class="tag new">未対応</span>':'<span class="tag done">対応済</span>';
+        return '<tr><td style="font-size:12px;">'+esc(q.date)+'</td><td>'+esc(q.type)+'</td>'+
+          '<td>'+esc(q.lastName)+' '+esc(q.firstName)+'</td><td style="font-size:12px;">'+esc(q.email)+'</td>'+
+          '<td>'+esc((q.message||"").slice(0,24))+'…</td><td>'+tag+'</td>'+
+          '<td><button class="btn ghost sm" onclick="detail(\''+q.id+'\')">詳細</button></td></tr>';
+      }).join("")+'</table>';
+  }
+
+  window.detail = function(id){
+    current = GGStore.get("inquiries",id);
+    var q = current;
+    var rows = [
+      ["受信日時",q.date],["種別",q.type],["会社名",q.company],
+      ["お名前",(q.lastName||"")+" "+(q.firstName||"")],["メール",q.email],
+      ["電話番号",q.tel],["住所",q.address],["生年月日",q.birth],
+      ["状態",q.status]
+    ].filter(function(r){return r[1];});
+    document.getElementById("detail").innerHTML =
+      '<table class="data" style="margin-bottom:14px;">'+
+      rows.map(function(r){return '<tr><th style="width:110px;">'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>';}).join("")+
+      '</table>'+
+      '<div class="field"><label>メッセージ</label><div style="background:#f7f8f3;border:1px solid #e3e3e3;border-radius:8px;padding:12px;white-space:pre-wrap;">'+esc(q.message||"")+'</div></div>';
+    document.getElementById("status-btn").textContent = q.status==="未対応"?"対応済にする":"未対応に戻す";
+    GGAdmin.openModal("modal");
+  };
+  window.toggleStatus = function(){
+    if(!current)return;
+    var ns = current.status==="未対応"?"対応済":"未対応";
+    GGStore.update("inquiries",current.id,{status:ns});
+    GGAdmin.toast("状態を更新しました");GGAdmin.closeModal("modal");render();
+  };
+  window.delCurrent = function(){
+    if(!current)return;
+    if(confirm("この問い合わせを削除しますか？")){GGStore.remove("inquiries",current.id);
+      GGAdmin.toast("削除しました");GGAdmin.closeModal("modal");render();}
+  };
+  render();
+</script>
+</body>
+</html>

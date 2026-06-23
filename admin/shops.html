@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>店舗情報 | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🏪 店舗情報</h2>
+          <button class="btn sm" onclick="openForm()">＋ 店舗を追加</button>
+        </div>
+        <div class="panel-body"><div id="tbl"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modal-title">店舗情報</h3><button class="x" onclick="GGAdmin.closeModal('modal')">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="f-id">
+      <div class="field"><label>店舗名 *</label><input id="f-name" type="text"></div>
+      <div class="field"><label>住所</label><input id="f-address" type="text"></div>
+      <div class="field half-row">
+        <div><label>電話番号</label><input id="f-tel" type="text"></div>
+        <div><label>営業時間</label><input id="f-hours" type="text" placeholder="例：11:00～21:00"></div>
+      </div>
+      <div class="field">
+        <label>店舗画像（複数登録できます）</label>
+        <input id="f-file" type="file" accept="image/*" multiple onchange="pickFiles(event)">
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <input id="f-url" type="text" placeholder="画像URLを貼り付け" style="flex:1;">
+          <button type="button" class="btn ghost sm" onclick="addUrl()">URL追加</button>
+        </div>
+        <div class="hint">パソコンの画像を選択（複数可）するか、画像URLを追加してください。<br>
+          先頭の画像がメイン（大きく）表示されます。◀ ▶ で並び替え、× で削除できます。</div>
+        <div id="img-list" class="img-list"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn gray" onclick="GGAdmin.closeModal('modal')">キャンセル</button>
+      <button class="btn" onclick="save()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("shops.html", "店舗情報");
+  var esc = GGAdmin.esc;
+  var formImages = [];   // 編集中の画像配列（URL または データURL）
+
+  /* ---- 一覧 ---- */
+  function imagesOf(it){ return (it.images && it.images.length) ? it.images : (it.img ? [it.img] : []); }
+  function render(){
+    var items = GGStore.list("shops");
+    var el = document.getElementById("tbl");
+    if(!items.length){el.innerHTML='<div class="empty">まだ登録がありません。</div>';return;}
+    el.innerHTML = '<table class="data"><tr><th>画像</th><th>店舗名</th><th>住所</th><th>電話</th><th>営業時間</th><th style="width:130px;">操作</th></tr>'+
+      items.map(function(it){
+        var imgs = imagesOf(it);
+        var img = imgs.length ? '<img class="thumb" src="'+esc(imgs[0])+'">' : '<div class="thumb"></div>';
+        var count = imgs.length>1 ? '<span class="tag on" style="margin-left:6px;">'+imgs.length+'枚</span>' : '';
+        return '<tr><td>'+img+'</td><td><b>'+esc(it.name)+'</b>'+count+'</td><td style="font-size:12px;">'+esc(it.address)+'</td>'+
+          '<td>'+esc(it.tel)+'</td><td style="font-size:12px;">'+esc(it.hours)+'</td>'+
+          '<td><div class="row-actions">'+
+            '<button class="btn ghost sm" onclick="openForm(\''+it.id+'\')">編集</button>'+
+            '<button class="btn danger sm" onclick="del(\''+it.id+'\')">削除</button>'+
+          '</div></td></tr>';
+      }).join("")+'</table>';
+  }
+
+  /* ---- 画像リスト描画 ---- */
+  function renderImgList(){
+    var box = document.getElementById("img-list");
+    if(!formImages.length){ box.innerHTML='<p class="hint" style="margin-top:10px;">まだ画像がありません。</p>'; return; }
+    box.innerHTML = formImages.map(function(src,i){
+      return '<div class="img-item">'+
+        '<img src="'+esc(src)+'">'+
+        (i===0?'<span class="img-main">メイン</span>':'')+
+        '<div class="img-ctrl">'+
+          '<button type="button" onclick="moveImg('+i+',-1)" '+(i===0?'disabled':'')+'>◀</button>'+
+          '<button type="button" onclick="moveImg('+i+',1)" '+(i===formImages.length-1?'disabled':'')+'>▶</button>'+
+          '<button type="button" class="img-del" onclick="removeImg('+i+')">×</button>'+
+        '</div></div>';
+    }).join("");
+  }
+  // 画像を縮小・圧縮してデータURL化（保存容量オーバーを防ぐ）
+  function compressImage(file, cb){
+    var r=new FileReader();
+    r.onload=function(){
+      var img=new Image();
+      img.onload=function(){
+        var MAX=1280;
+        var w=img.width, h=img.height;
+        if(w>MAX||h>MAX){ var s=Math.min(MAX/w, MAX/h); w=Math.round(w*s); h=Math.round(h*s); }
+        var c=document.createElement("canvas"); c.width=w; c.height=h;
+        c.getContext("2d").drawImage(img,0,0,w,h);
+        try{ cb(c.toDataURL("image/jpeg",0.82)); }
+        catch(err){ cb(r.result); } // 変換失敗時は元データ
+      };
+      img.onerror=function(){ cb(r.result); };
+      img.src=r.result;
+    };
+    r.readAsDataURL(file);
+  }
+  window.pickFiles=function(e){
+    var files=Array.prototype.slice.call(e.target.files||[]);
+    var pending=files.length;
+    if(!pending)return;
+    files.forEach(function(file){
+      compressImage(file, function(dataUrl){
+        formImages.push(dataUrl); pending--; if(pending<=0) renderImgList();
+      });
+    });
+    e.target.value="";
+  };
+  window.addUrl=function(){
+    var u=document.getElementById("f-url").value.trim();
+    if(!u)return;
+    formImages.push(u); document.getElementById("f-url").value=""; renderImgList();
+  };
+  window.moveImg=function(i,dir){
+    var j=i+dir; if(j<0||j>=formImages.length)return;
+    var t=formImages[i]; formImages[i]=formImages[j]; formImages[j]=t; renderImgList();
+  };
+  window.removeImg=function(i){ formImages.splice(i,1); renderImgList(); };
+
+  /* ---- フォーム ---- */
+  window.openForm = function(id){
+    document.getElementById("f-id").value=id||"";
+    document.getElementById("modal-title").textContent=id?"店舗情報を編集":"店舗を追加";
+    var it=id?GGStore.get("shops",id):{name:"",address:"",tel:"",hours:"",images:[]};
+    document.getElementById("f-name").value=it.name||"";
+    document.getElementById("f-address").value=it.address||"";
+    document.getElementById("f-tel").value=it.tel||"";
+    document.getElementById("f-hours").value=it.hours||"";
+    document.getElementById("f-url").value="";
+    document.getElementById("f-file").value="";
+    formImages = imagesOf(it).slice();
+    renderImgList();
+    GGAdmin.openModal("modal");
+  };
+  window.save=function(){
+    var id=document.getElementById("f-id").value;
+    var name=document.getElementById("f-name").value.trim();
+    if(!name){alert("店舗名を入力してください。");return;}
+    var rec={name:name,address:document.getElementById("f-address").value.trim(),
+      tel:document.getElementById("f-tel").value.trim(),hours:document.getElementById("f-hours").value.trim(),
+      images:formImages.slice(), img:formImages[0]||""};  // img は後方互換用（先頭画像）
+    try{
+      if(id){GGStore.update("shops",id,rec);GGAdmin.toast("更新しました");}
+      else{GGStore.add("shops",rec);GGAdmin.toast("追加しました");}
+    }catch(err){
+      alert("画像の容量が大きすぎて保存できませんでした。\n画像の枚数を減らすか、サイズの小さい画像をご利用ください。\n（ブラウザの保存容量の上限に達しました）");
+      return;
+    }
+    GGAdmin.closeModal("modal");render();
+  };
+  window.del=function(id){if(confirm("削除しますか？")){GGStore.remove("shops",id);GGAdmin.toast("削除しました");render();}};
+  render();
+</script>
+</body>
+</html>

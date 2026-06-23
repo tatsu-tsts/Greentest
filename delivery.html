@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DELIVERY | Green&amp;Green サラダボウル専門店</title>
+<meta name="description" content="Green&Green のデリバリー注文ページです。台場店・上野店・亀戸店から、Uber Eats・出前館・Rocket Now でご注文いただけます。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="header"></div>
+
+<div class="page-head"><h1>DELIVERY</h1><p>ご自宅やオフィスで、Green&amp;Green のサラダボウルを。<br>ご利用の店舗とデリバリーサービスをお選びください。</p></div>
+
+<section class="section">
+  <div class="wrap">
+    <div id="delivery-stores"></div>
+    <p class="form-note center" style="margin-top:30px;">※ デリバリーの対応エリア・営業時間は各サービスのページをご確認ください。</p>
+  </div>
+</section>
+
+<div id="footer"></div>
+
+<script src="js/store.js"></script>
+<script src="js/site.js"></script>
+<script>
+  GGSite.init("delivery.html");
+
+  /* =========================================================
+     デリバリー設定
+     ▼ URLを差し替えるときは、各サービスの "url" を書き換えてください。
+       （現在はすべて仮リンク "#" です）
+     ▼ 正式なロゴ画像に差し替えるときは、各サービスの "logo" に
+       画像パス（例: "assets/logo-ubereats.png"）を設定してください。
+       logo が空のときは、色付きのテキストバッジが表示されます。
+     ========================================================= */
+  var DELIVERY_SERVICES = {
+    ubereats:  { name: "Uber Eats",  color: "#06c167", short: "UE", logo: "" },
+    demaekan:  { name: "出前館",      color: "#e8380d", short: "出", logo: "" },
+    rocketnow: { name: "Rocket Now", color: "#5b3df5", short: "R",  logo: "" }
+  };
+
+  // 店舗ごとの各サービス注文URL（現時点はすべて仮リンク "#"）
+  // menu … その店舗のメニューページURL（共通の menu.html を指定）
+  var DELIVERY_STORES = [
+    {
+      store: "台場店",
+      area: "アクアシティお台場店",
+      menu: "menu.html",
+      links: { ubereats: "#", demaekan: "#", rocketnow: "#" }
+    },
+    {
+      store: "上野店",
+      area: "上野マルイ店",
+      menu: "menu.html",
+      links: { ubereats: "#", demaekan: "#", rocketnow: "#" }
+    },
+    {
+      store: "亀戸店",
+      area: "カメイドクロック店",
+      menu: "menu.html",
+      links: { ubereats: "#", demaekan: "#", rocketnow: "#" }
+    }
+  ];
+
+  /* ---- 描画 ---- */
+  (function renderDelivery() {
+    function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+    var order = ["ubereats", "demaekan", "rocketnow"];
+
+    var html = DELIVERY_STORES.map(function (st) {
+      // 各店舗の「MENU」カード
+      var menuCard = '<a class="dl-card dl-card-menu" href="' + esc(st.menu || "menu.html") + '" data-service="menu">' +
+        '<span class="dl-logo-badge" style="background:var(--green)">M</span>' +
+        '<span class="dl-name">MENU</span>' +
+        '<span class="dl-cta">メニューを見る ›</span>' +
+      '</a>';
+
+      var cards = order.map(function (key) {
+        var svc = DELIVERY_SERVICES[key];
+        var url = (st.links && st.links[key]) || "#";
+        var logo = svc.logo
+          ? '<img class="dl-logo-img" src="' + esc(svc.logo) + '" alt="' + esc(svc.name) + '">'
+          : '<span class="dl-logo-badge" style="background:' + esc(svc.color) + '">' + esc(svc.short) + '</span>';
+        return '<a class="dl-card" href="' + esc(url) + '" data-service="' + key + '">' +
+                 logo +
+                 '<span class="dl-name">' + esc(svc.name) + '</span>' +
+                 '<span class="dl-cta">注文する ›</span>' +
+               '</a>';
+      }).join("");
+      cards = menuCard + cards;
+
+      return '<div class="dl-store">' +
+               '<div class="dl-store-head"><h2>' + esc(st.store) + '</h2>' +
+                 '<span class="dl-store-sub">' + esc(st.area) + '</span></div>' +
+               '<div class="dl-grid">' + cards + '</div>' +
+             '</div>';
+    }).join("");
+
+    document.getElementById("delivery-stores").innerHTML = html;
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>季節限定メニュー | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="admin">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🍂 季節限定メニュー</h2>
+          <button class="btn sm" onclick="openForm()">＋ 新規登録</button>
+        </div>
+        <div class="panel-body">
+          <p style="color:#6b6b6b;font-size:13px;margin-top:0;">「公開」をオンにしたメニューが、サイトのトップ／MENUページの季節限定セクションに表示されます。</p>
+          <div id="tbl"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head"><h3 id="modal-title">季節限定メニュー登録</h3><button class="x" onclick="GGAdmin.closeModal('modal')">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="f-id">
+      <div class="field"><label>シーズン名 *</label><input id="f-season" type="text" placeholder="例：2025 Spring"></div>
+      <div class="field"><label>メニュー名 *</label><input id="f-name" type="text"></div>
+      <div class="field"><label>説明文</label><textarea id="f-desc"></textarea></div>
+      <div class="field half-row">
+        <div><label>販売開始日</label><input id="f-start" type="date"></div>
+        <div><label>販売終了日</label><input id="f-end" type="date"></div>
+      </div>
+      <div class="field"><label>画像URL</label><input id="f-img" type="text" oninput="prev()">
+        <img id="f-prev" class="preview-img" style="display:none;"></div>
+      <div class="field"><label><input id="f-active" type="checkbox" style="width:auto;margin-right:8px;">サイトに公開する</label></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn gray" onclick="GGAdmin.closeModal('modal')">キャンセル</button>
+      <button class="btn" onclick="save()">保存する</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  GGAdmin.requireAuth();
+  GGAdmin.chrome("seasonal.html", "季節限定メニュー");
+  var esc = GGAdmin.esc;
+
+  function render(){
+    var items = GGStore.list("seasonal");
+    var el = document.getElementById("tbl");
+    if (!items.length){ el.innerHTML='<div class="empty">まだ登録がありません。</div>'; return; }
+    el.innerHTML = '<table class="data"><tr><th>画像</th><th>シーズン</th><th>メニュー名</th><th>販売期間</th><th>公開</th><th style="width:170px;">操作</th></tr>'+
+      items.map(function(it){
+        var img = it.img ? '<img class="thumb" src="'+esc(it.img)+'">' : '<div class="thumb"></div>';
+        var period = (it.start||"—")+" 〜 "+(it.end||"—");
+        var tag = it.active ? '<span class="tag on">公開中</span>' : '<span class="tag off">非公開</span>';
+        return '<tr><td>'+img+'</td><td>'+esc(it.season)+'</td><td><b>'+esc(it.name)+'</b></td>'+
+          '<td style="font-size:12px;">'+esc(period)+'</td><td>'+tag+'</td>'+
+          '<td><div class="row-actions">'+
+            '<button class="btn ghost sm" onclick="toggle(\''+it.id+'\')">'+(it.active?'非公開に':'公開に')+'</button>'+
+            '<button class="btn ghost sm" onclick="openForm(\''+it.id+'\')">編集</button>'+
+            '<button class="btn danger sm" onclick="del(\''+it.id+'\')">削除</button>'+
+          '</div></td></tr>';
+      }).join("") + '</table>';
+  }
+
+  window.openForm = function(id){
+    document.getElementById("f-id").value = id||"";
+    document.getElementById("modal-title").textContent = id?"季節限定メニュー編集":"季節限定メニュー登録";
+    var it = id ? GGStore.get("seasonal",id) : {season:"",name:"",desc:"",start:"",end:"",img:"",active:true};
+    document.getElementById("f-season").value = it.season||"";
+    document.getElementById("f-name").value = it.name||"";
+    document.getElementById("f-desc").value = it.desc||"";
+    document.getElementById("f-start").value = it.start||"";
+    document.getElementById("f-end").value = it.end||"";
+    document.getElementById("f-img").value = it.img||"";
+    document.getElementById("f-active").checked = !!it.active;
+    prev(); GGAdmin.openModal("modal");
+  };
+  window.prev = function(){
+    var u=document.getElementById("f-img").value.trim(), p=document.getElementById("f-prev");
+    if(u){p.src=u;p.style.display="block";}else{p.style.display="none";}
+  };
+  window.save = function(){
+    var id=document.getElementById("f-id").value;
+    var name=document.getElementById("f-name").value.trim();
+    var season=document.getElementById("f-season").value.trim();
+    if(!name||!season){alert("シーズン名とメニュー名を入力してください。");return;}
+    var rec={season:season,name:name,desc:document.getElementById("f-desc").value.trim(),
+      start:document.getElementById("f-start").value,end:document.getElementById("f-end").value,
+      img:document.getElementById("f-img").value.trim(),active:document.getElementById("f-active").checked};
+    if(id){GGStore.update("seasonal",id,rec);GGAdmin.toast("更新しました");}
+    else{GGStore.add("seasonal",rec);GGAdmin.toast("登録しました");}
+    GGAdmin.closeModal("modal");render();
+  };
+  window.toggle = function(id){
+    var it=GGStore.get("seasonal",id); GGStore.update("seasonal",id,{active:!it.active});
+    GGAdmin.toast(it.active?"非公開にしました":"公開しました"); render();
+  };
+  window.del = function(id){ if(confirm("削除しますか？")){GGStore.remove("seasonal",id);GGAdmin.toast("削除しました");render();} };
+  render();
+</script>
+</body>
+</html>

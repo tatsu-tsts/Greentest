@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ログイン | Green&amp;Green 管理画面</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="login-wrap">
+  <form class="login-card" id="login-form">
+    <img src="https://static.wixstatic.com/media/285a63_aea784f0166149c18dc4d7fe7c8e16f8~mv2.png" alt="Green&Green">
+    <h1>Green&amp;Green</h1>
+    <div class="sub">管理システム ログイン</div>
+    <label>ユーザーID</label>
+    <input type="text" id="uid" autocomplete="username" required>
+    <label>パスワード</label>
+    <input type="password" id="pw" autocomplete="current-password" required>
+    <button type="submit">ログイン</button>
+    <div class="login-err" id="err">IDまたはパスワードが正しくありません。</div>
+    <div class="login-hint">デモ用アカウント<br>ID： <b>admin</b> ／ PW： <b>green2023</b></div>
+  </form>
+</div>
+<script src="../js/store.js"></script>
+<script src="js/admin.js"></script>
+<script>
+  if (GGAdmin.isLoggedIn()) location.href = "index.html";
+  document.getElementById("login-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ok = GGAdmin.login(document.getElementById("uid").value.trim(), document.getElementById("pw").value);
+    if (ok) location.href = "index.html";
+    else document.getElementById("err").style.display = "block";
+  });
+</script>
+</body>
+</html>

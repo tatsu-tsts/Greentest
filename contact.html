@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CONTACT | Green&amp;Green サラダボウル専門店</title>
+<meta name="description" content="Green&Greenへのお問い合わせ・店舗情報一覧のページです。">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="header"></div>
+
+<div class="page-head"><h1>CONTACT US</h1><p>お問い合わせフォームに必要事項をご入力の上、送信ボタンを押してください。</p></div>
+
+<section class="section">
+  <div class="wrap">
+    <form class="form-card" id="contact-form">
+      <div class="alert-ok">メッセージが送信されました。ありがとうございます。</div>
+      <div class="form-row"><label>会社名</label><input name="company" type="text"></div>
+      <div class="form-row" style="display:flex;gap:14px;">
+        <div style="flex:1;"><label>姓 *</label><input name="lastName" type="text" required></div>
+        <div style="flex:1;"><label>名 *</label><input name="firstName" type="text" required></div>
+      </div>
+      <div class="form-row"><label>メールアドレス *</label><input name="email" type="email" required></div>
+      <div class="form-row"><label>電話番号</label><input name="tel" type="tel"></div>
+      <div class="form-row"><label>住所</label><input name="address" type="text"></div>
+      <div class="form-row"><label>メッセージ *</label><textarea name="message" required></textarea></div>
+      <div class="center"><button class="btn" type="submit">送信</button></div>
+      <p class="form-note" style="margin-top:14px;">ご予約・企業様のご注文、イベントでの大量注文等もお気軽にお問い合わせください。</p>
+    </form>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head"><div class="en">SHOP INFORMATION</div><div class="sub">店舗情報</div></div>
+    <div class="shop-grid" id="shop-grid"></div>
+  </div>
+</section>
+
+<div id="footer"></div>
+<script src="js/store.js"></script>
+<script src="js/site.js"></script>
+<script>GGSite.init("contact.html");</script>
+</body>
+</html>
